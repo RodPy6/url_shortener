@@ -1,19 +1,28 @@
 import os
 import brain
 import config
+import nikiforos_i18n
 import url_shortener_db
-import url_shortener_i18n
-from flask import Flask, render_template, request, redirect, url_for, session, flash, abort
+import central_intelligence
+from flask import Flask, render_template, request, redirect, url_for, session, flash, abort, jsonify
 from exceptions import DatabaseError, OopsMyFaultError, InputError, URLCheckError, NonExistentURLError
 
 
 app = Flask(__name__)
-app.secret_key = os.getenv("NIKIFOROS_FLASK_SECRET_KEY")
+app.secret_key = config.FLASK_SECRET_KEY
 app.config["SESSION_COOKIE_DOMAIN"] = config.SESSION_COOKIE_DOMAIN
 app.config["SESSION_COOKIE_SECURE"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
-url_shortener_i18n.init_app(app)
+nikiforos_i18n.init_app(app)
+
+PUBLIC_ENDPOINTS = {"url_shortener",
+                    "redirection_service",
+                    "failed_request",
+                    "try_again",
+                    "static",
+                    "monitor_service_health"
+                    }
 
 
 @app.errorhandler(DatabaseError)
@@ -47,14 +56,20 @@ def not_found(e):
 
 @app.before_request
 def protect_routes():
-    public_endpoints = ["url_shortener",
-                        "redirection_service",
-                        "static",
-                        "failed_request",
-                        "try_again"]
 
-    if request.endpoint not in public_endpoints and not session.get("user_id"):
+    if request.endpoint not in PUBLIC_ENDPOINTS and not session.get("user_id"):
         return redirect(url_for("url_shortener"))
+
+
+@app.context_processor
+def context_processor():
+    theme = central_intelligence.fetch_theme()
+    return {"theme": theme}
+
+
+@app.route("/url_shortener/monitor_service_health")
+def monitor_service_health():
+    return jsonify("OK"), 200
 
 
 @app.route("/")

@@ -68,8 +68,9 @@ def execution():
     try:
         create_tables(db_user, password, db_name, auth_db_name)
         print("Tables created! 👏🏻👏🏻👏🏻\nApplication is ready to use.🥳🎉")
+        return True
     except Exception as e:
         print(f"🥲\nTable creation failed: {e}")
-        return
+        return False
 
 execution()
