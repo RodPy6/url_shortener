@@ -73,4 +73,6 @@ def execution():
         print(f"🥲\nTable creation failed: {e}")
         return False
 
-execution()
+
+if __name__ == "__main__":
+    execution()

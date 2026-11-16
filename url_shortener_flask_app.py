@@ -1,4 +1,3 @@
-import os
 import brain
 import config
 import nikiforos_i18n

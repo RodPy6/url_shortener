@@ -6,8 +6,8 @@ from contextlib import contextmanager
 @contextmanager
 def get_central_data_base():
     connection = mysql.connect(host=config.CENTRAL_DB_HOST,
-                               user=config.CENTRAL_DB_USER,
-                               password=config.CENTRAL_DB_PASSWORD,
+                               user=config.DB_USER,
+                               password=config.DB_PASSWORD,
                                database=config.CENTRAL_DB_NAME)
 
     try:
