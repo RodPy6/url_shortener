@@ -1,11 +1,11 @@
 import brain
 import config
 import nikiforos_i18n
+import security
 import url_shortener_db
 import central_intelligence
 from flask import Flask, render_template, request, redirect, url_for, session, flash, abort, jsonify
-from exceptions import DatabaseError, OopsMyFaultError, InputError, URLCheckError, NonExistentURLError
-
+from exceptions import DatabaseError, OopsMyFaultError, InputError, URLCheckError, NonExistentURLError, SecurityError
 
 app = Flask(__name__)
 app.secret_key = config.FLASK_SECRET_KEY
@@ -20,6 +20,8 @@ PUBLIC_ENDPOINTS = {"url_shortener",
                     "failed_request",
                     "try_again",
                     "static",
+                    "render_url_authenticator",
+                    "url_authenticator",
                     "monitor_service_health"
                     }
 
@@ -47,6 +49,16 @@ def url_check_error(e):
     flash(str(e), "error")
     return redirect(url_for("url_shortener"))
 
+
+@app.errorhandler(SecurityError)
+def security_error(e):
+    flash(str(e), "error")
+    return redirect(url_for("url_shortener"))
+
+@app.errorhandler(NonExistentURLError)
+def nonexistent_url_error(e):
+    flash(str(e), "error")
+    return render_template("url_shortener404.html"), 404
 
 @app.errorhandler(404)
 def not_found(e):
@@ -76,14 +88,16 @@ def default_search_redirection():
     return redirect(url_for("url_shortener"))
 
 
-@app.route("/url_shortener")
+@app.route("/url_shortener", methods=["GET"])
 def url_shortener():
     if not session.get("user_id"):
         return redirect(config.AUTH_REDIRECT_URL)
 
-    urls = brain.display_urls(session["user_id"])
+    new_url_password = session.get("new_url_password") if session.get("new_url_password") else None
 
-    return render_template("url_shortener.html", urls=urls)
+    session.pop("new_url_password", None)
+    urls = brain.display_urls(session["user_id"])
+    return render_template("url_shortener.html", urls=urls, new_url_password=new_url_password)
 
 
 @app.route("/add_url", methods=["POST"])
@@ -94,13 +108,22 @@ def add_url():
 
     data = request.form
     url = data.get("input_url")
+    name = data.get("url_name")
+    protected_url = data.get("protected_url")
 
-    brain.create_short_url(user_id, url)
+    if protected_url:
+        attempts = data.get("url_access_attempts")
+        url_password = brain.create_protected_short_url(user_id, url, name, attempts)
+        flash("Your protected short URL has been created. This password will be displayed only once.", "success")
+        session["new_url_password"] = url_password
+        return redirect(url_for("url_shortener"))
+
+    brain.create_short_url(user_id, url, name)
     flash("Ο σύνδεσμος δημιουργήθηκε.", "success")
     return redirect(url_for("url_shortener"))
 
 
-@app.route("/delete_url", methods=["POST"])
+@app.route("/delete_url", methods=["DELETE"])
 def delete_url():
     user_id = session.get("user_id")
     if not user_id:
@@ -113,10 +136,13 @@ def delete_url():
     return redirect(url_for("url_shortener"))
 
 
-@app.route("/<short_url>")
-def redirection_service(short_url):
+@app.route("/<short_url>", methods=["GET"])
+def redirection_service(short_url: str):
     try:
-        original_url = url_shortener_db.fetch_original_by_short_url(short_url)
+        original_url, protected = url_shortener_db.fetch_original_by_short_url(short_url)
+        if protected:
+            session["protected_short_url"] = short_url
+            return redirect(url_for("render_url_authenticator"))
         return redirect(original_url)
 
     except NonExistentURLError:
@@ -127,7 +153,26 @@ def redirection_service(short_url):
         return redirect(url_for("failed_request"))
 
 
-@app.route("/failed_request")
+@app.route("/render_url_authenticator")
+def render_url_authenticator():
+    return render_template("url_authenticator.html")
+
+
+@app.route("/url_authenticator", methods=["POST"])
+def url_authenticator():
+    try:
+        protected_short_url = session.get("protected_short_url")
+        input_password = request.form.get("input_password")
+        url, password_hash, attempts = url_shortener_db.fetch_original_url_password_hash_attempts(protected_short_url)
+        security.password_check(input_password, password_hash)
+        return redirect(url)
+    except InputError:
+        if attempts:
+            url_shortener_db.subtract_attempt(url_authenticator)
+        raise
+
+
+@app.route("/failed_request", methods=["GET"])
 def failed_request():
     if not session.get("failed_request_url"):
         return redirect(url_for("url_shortener"))
@@ -135,7 +180,7 @@ def failed_request():
     return render_template("failed_request.html")
 
 
-@app.route("/try_again")
+@app.route("/try_again", methods=["GET"])
 def try_again():
     if not session.get("failed_request_url"):
         return redirect(url_for("url_shortener"))

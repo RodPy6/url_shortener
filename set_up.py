@@ -35,6 +35,10 @@ def create_tables(user:str, password:str, database:str, auth_database: str):
         user_id                 INT NOT NULL,
         url                     VARCHAR(2048) NOT NULL,
         short_url               VARCHAR(16) NOT NULL UNIQUE,
+        name                    VARCHAR(50) NOT NULL,
+        protected               BOOLEAN NOT NULL DEFAULT FALSE,
+        attempts                INT,
+        password_hash           VARCHAR(150),
 
         FOREIGN KEY(user_id) REFERENCES {auth_database}.users(id) ON DELETE CASCADE
         )

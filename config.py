@@ -19,3 +19,4 @@ SESSION_COOKIE_DOMAIN = os.environ["SESSION_COOKIE_DOMAIN"]
 # domain used for redirection
 ACTIVE_DOMAIN = os.environ["ACTIVE_DOMAIN"]
 AUTH_REDIRECT_URL = os.environ["AUTH_REDIRECT_URL"]
+

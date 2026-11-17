@@ -13,6 +13,9 @@ class InputError(Exception):
 class NonExistentURLError(Exception):
     pass
 
+class SecurityError(Exception):
+    pass
+
 class UnavailableURLError(Exception):
     pass
 
