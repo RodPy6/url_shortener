@@ -168,7 +168,7 @@ def url_authenticator():
         return redirect(url)
     except InputError:
         if attempts:
-            url_shortener_db.subtract_attempt(url_authenticator)
+            url_shortener_db.subtract_attempt(protected_short_url)
         raise
 
 
@@ -187,6 +187,17 @@ def try_again():
     url = session.get("failed_request_url")
     session.pop("failed_request_url", None)
     return redirect(f"{config.ACTIVE_DOMAIN+url}")
+
+
+@app.route("/url_shortener/erase_user_data")
+def erase_user_data():
+    try:
+        url_shortener_db.erase_user_data(session.get("user_id"))
+    except OopsMyFaultError as e:
+        app.log.exception(e)
+        return jsonify({"error": "Something went wrong."}), 500
+    except DatabaseError:
+        return jsonify({"error": "URLs failed to be deleted. They will be deleted as soon as possible."}), 500
 
 
 if __name__ == "__main__":

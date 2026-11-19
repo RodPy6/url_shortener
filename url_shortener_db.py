@@ -275,8 +275,6 @@ def erase_user_data(user_id: int):
 
     except OopsMyFaultError:
         raise
-    except InputError:
-        raise
     except Exception as e:
         raise DatabaseError(str(e))
 
