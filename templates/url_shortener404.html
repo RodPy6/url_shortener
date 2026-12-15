@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% set vice = theme is defined and theme == "vice" %}
+{#
+  404 — a short link that doesn't exist (redirection_service -> abort(404)), or any unknown page.
+  Shown by @app.errorhandler(404) in url_shortener_flask_app.py: render_template("url_shortener404.html").
+#}
+{% block title %}404 · url.nikiforos.vip{% endblock %}
+{% block body_class %}app-url{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='url_shortener/url_shortener.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='url_shortener/url-pro.css') }}">
+{% endblock %}
+
+{# the backdrop follows the theme (base.html) #}
+
+{% block content %}
+<div class="glow-lights glow-lights--url" aria-hidden="true"><i></i><i></i><i></i></div>
+<main class="url-fail url-404">
+  {% if vice %}<p class="url-wordmark url-wordmark--sm" aria-hidden="true">Shorties<span>URL shortener</span></p>
+  {% else %}<p class="url-logo url-logo--sm" aria-hidden="true"><img class="url-fail__logo" src="{{ url_for('static', filename='url_shortener/logo-art.webp') }}" alt="" width="500" height="380"><span class="url-name">Shorties</span><span class="url-note">URL shortener</span></p>{% endif %}
+  <div class="url-fail__card glass">
+    <p class="url-404__code" aria-hidden="true">404</p>
+    <h1 class="url-h1">{{ t("Αυτός ο σύνδεσμος δεν υπάρχει.") }}</h1>
+    <p class="url-fail__text">
+      <code class="url-fail__code">{{ request.path }}</code>
+      {{ t("δεν οδηγεί πουθενά. Ίσως γράφτηκε λάθος ή ίσως διαγράφηκε.") }}
+    </p>
+    <a class="btn url-fail__go" href="{{ url_for('url_shortener') }}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/></svg>
+      {{ t("Στο Shorties") }}
+    </a>
+  </div>
+</main>
+{% endblock %}

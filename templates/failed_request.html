@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% set vice = theme is defined and theme == "vice" %}
+{#
+  GET /failed_request — a short link couldn't be looked up (database trouble).
+  session["failed_request_url"] holds the short code; "Try again" goes to /try_again,
+  which sends the visitor back to the same short link.
+#}
+{% block title %}{{ t("Το αίτημα απέτυχε") }} · url.nikiforos.vip{% endblock %}
+{% block body_class %}app-url{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='url_shortener/url_shortener.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='url_shortener/url-pro.css') }}">
+{% endblock %}
+
+{# the backdrop follows the theme (base.html) #}
+
+{% block content %}
+<div class="glow-lights glow-lights--url" aria-hidden="true"><i></i><i></i><i></i></div>
+<main class="url-fail">
+  {% if vice %}<p class="url-wordmark url-wordmark--sm" aria-hidden="true">Shorties<span>URL shortener</span></p>
+  {% else %}<p class="url-logo url-logo--sm" aria-hidden="true"><img class="url-fail__logo" src="{{ url_for('static', filename='url_shortener/logo-art.webp') }}" alt="" width="500" height="380"><span class="url-name">Shorties</span><span class="url-note">URL shortener</span></p>{% endif %}
+  <div class="url-fail__card glass">
+    <h1 class="url-h1">{{ t("Το αίτημα απέτυχε.") }}</h1>
+    <p class="url-fail__text">
+      {{ t("Δεν μπόρεσα να βρω πού οδηγεί ο σύνδεσμος") }}
+      {% if session.get("failed_request_url") %}<code class="url-fail__code">/{{ session.get("failed_request_url") }}</code>{% endif %}
+      {{ t("αυτή τη στιγμή. Συνήθως περνάει σε λίγα δευτερόλεπτα.") }}
+    </p>
+    <a class="btn url-fail__go" href="{{ url_for('try_again') }}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+      {{ t("Δοκίμασε ξανά") }}
+    </a>
+  </div>
+</main>
+{% endblock %}

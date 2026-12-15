@@ -1,7 +1,7 @@
 import brain
 import config
-import nikiforos_i18n
 import security
+import nikiforos_i18n
 import url_shortener_db
 import central_intelligence
 from flask import Flask, render_template, request, redirect, url_for, session, flash, abort, jsonify
@@ -201,4 +201,4 @@ def erase_user_data():
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5002, debug=False)
+    app.run(host=config.FLASK_HOST, port=5002, debug=False)

@@ -10,8 +10,8 @@ def get_central_data_base():
                                password=config.DB_PASSWORD,
                                database=config.CENTRAL_DB_NAME)
 
+    cursor = connection.cursor()
     try:
-        cursor = connection.cursor()
         yield cursor
         connection.commit()
 

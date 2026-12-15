@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% set vice = theme is defined and theme == "vice" %}
+{#
+  GET /render_url_authenticator — a protected short link asks for its password.   (public: no login needed)
+  redirection_service puts the short code in session["protected_short_url"] and sends the visitor here.
+  The form posts input_password to /url_authenticator; a right password goes on to the real address.
+  url_shortener.js checks the password in the background first: a wrong one is explained right here, a
+  right one opens the padlock before the browser leaves. Without JavaScript it is a plain form post.
+#}
+{% block title %}{{ t("Προστατευμένος σύνδεσμος") }} · Shorties{% endblock %}
+{% block body_class %}app-url page-gate{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='url_shortener/url_shortener.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='url_shortener/url-pro.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="glow-lights glow-lights--url" aria-hidden="true"><i></i><i></i><i></i></div>
+<main class="url-fail gate">
+  {% if vice %}<p class="url-wordmark url-wordmark--sm" aria-hidden="true">Shorties<span>URL shortener</span></p>
+  {% else %}<p class="url-logo url-logo--sm" aria-hidden="true"><span class="url-name">Shorties</span><span class="url-note">URL shortener</span></p>{% endif %}
+
+  <div class="url-fail__card glass gate__card">
+    {# the padlock: its shackle lifts when the form is sent #}
+    <div class="padlock" aria-hidden="true" data-padlock>
+      <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.400" stroke-linecap="round" stroke-linejoin="round">
+        <path class="padlock__shackle" d="M20 30V21a12 12 0 0 1 24 0v9"/>
+        <rect class="padlock__body" x="12" y="29" width="40" height="27" rx="7"/>
+        <circle class="padlock__hole" cx="32" cy="40.500" r="3.200"/><path class="padlock__hole" d="M32 43.500v5"/>
+      </svg>
+    </div>
+
+    <h1 class="url-h1">{{ t("Προστατευμένος σύνδεσμος") }}</h1>
+    <p class="url-fail__text">
+      {{ t("Ο σύνδεσμος") }}
+      {% if session.get("protected_short_url") %}<code class="url-fail__code">/{{ session.get("protected_short_url") }}</code>{% endif %}
+      {{ t("ανοίγει μόνο με τον κωδικό του. Ζήτησέ τον από όποιον σου τον έστειλε.") }}
+    </p>
+
+    <form class="gate__form" method="post" action="{{ url_for('url_authenticator') }}" data-busy data-gate
+          data-label="{{ t("Ξεκλείδωσε") }}" data-done="{{ t("Ξεκλειδώθηκε") }}">
+      <label class="sr-only" for="input-password">{{ t("Κωδικός συνδέσμου") }}</label>
+      <div class="gate__field">
+        <input class="input gate__input" id="input-password" name="input_password" type="password" required autofocus
+               autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="{{ t("Κωδικός συνδέσμου") }}">
+        <button class="gate__eye" type="button" data-gate-eye aria-label="{{ t("Εμφάνιση κωδικού") }}" aria-pressed="false" title="{{ t("Εμφάνιση κωδικού") }}">
+          <svg class="i-show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+          <svg class="i-hide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.600 5.100A10.900 10.900 0 0 1 12 5c6.400 0 10 7 10 7a17.600 17.600 0 0 1-3.300 4.100M6.300 6.400A17.300 17.300 0 0 0 2 12s3.600 7 10 7a10.700 10.700 0 0 0 4.300-.9"/><path d="M9.900 9.900a3 3 0 0 0 4.200 4.200"/></svg>
+        </button>
+      </div>
+      {# a wrong password's message shows here (url_shortener.js checks the password before leaving the page) #}
+      <p class="gate__msg" data-gate-msg role="alert" hidden></p>
+      <button class="btn url-fail__go gate__go" type="submit">
+        <span>{{ t("Ξεκλείδωσε") }}</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+      </button>
+    </form>
+    <p class="gate__note">{{ t("Οι προσπάθειες μπορεί να είναι μετρημένες: μετά από αρκετούς λάθος κωδικούς ο σύνδεσμος διαγράφεται.") }}</p>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='url_shortener/url_shortener.js') }}"></script>
+{% endblock %}

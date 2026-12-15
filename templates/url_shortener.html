@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% set vice = theme is defined and theme == "vice" %}
+{#
+  GET /url_shortener — Shorties, the URL shortener on url.nikiforos.vip   (url_shortener_flask_app.py)
+
+  What Flask sends
+    urls              brain.display_urls(user_id) -> [[id, original_url, full_short_url], ...]
+                      If display_urls ever returns the rest of the row in the table's order
+                      ([id, url, short, name, protected, attempts]) the list shows the name, a lock and
+                      the tries left on its own; with three values it shows what it has.
+    new_url_password  the password of the protected link that was just made. Flask hands it over once
+                      (it pops it from the session), so it is on screen only until the page is left.
+
+  What this page sends
+    Shorten   POST   /add_url      input_url, url_name, and for a protected link: protected_url (the
+                                   switch), url_access_attempts (empty or 0 = unlimited tries)
+    Delete    DELETE /delete_url   url_id   (a browser form cannot send DELETE, so url_shortener.js does;
+                                   it then re-reads this page for the flash message)
+  Newest links (highest id) are shown first.
+#}
+{% set AUTH = config.get("AUTH_URL", "https://nikiforos.vip") %}
+
+{% block title %}Shorties · nikiforos.vip{% endblock %}
+{% block body_class %}app-url{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='url_shortener/url_shortener.css') }}">
+{# glass panels, the protect switch, the password card, the polished list (on top of url_shortener.css) #}
+<link rel="stylesheet" href="{{ url_for('static', filename='url_shortener/url-pro.css') }}">
+{% if not vice %}<link rel="preload" as="image" href="{{ url_for('static', filename='url_shortener/logo-art.webp') }}">{% endif %}
+{% endblock %}
+
+{# the backdrop follows the theme (base.html) #}
+
+{% macro ico(name) %}
+{%- if name == "link" -%}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.500 1.500"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.500-1.500"/></svg>
+{%- elif name == "tag" -%}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.500" cy="8.500" r="1.300"/></svg>
+{%- elif name == "lock" -%}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.500" y="10.500" width="15" height="10" rx="2.500"/><path d="M8 10.500V7.500a4 4 0 0 1 8 0v3"/></svg>
+{%- elif name == "copy" -%}<svg class="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.500"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><svg class="i-done" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg>
+{%- elif name == "open" -%}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg>
+{%- elif name == "trash" -%}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4h6v3"/></svg>
+{%- elif name == "search" -%}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/></svg>
+{%- elif name == "go" -%}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+{%- elif name == "back" -%}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.500a5.500 5.500 0 0 1 0 11H11"/></svg>
+{%- endif -%}
+{% endmacro %}
+
+{% block content %}
+<div class="glow-lights glow-lights--url" aria-hidden="true"><i></i><i></i><i></i></div>
+{% set rows = urls|sort(attribute="0", reverse=true) if urls else [] %}
+<div class="url">
+  <header class="url-top">
+    <a class="url-top__link" href="{{ AUTH }}/home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.500 12 3l9 7.500"/><path d="M5 9.500V21h14V9.500"/></svg>
+      {{ t("Όλες οι εφαρμογές") }}
+    </a>
+    <form method="post" action="{{ AUTH }}/log_out">
+      <button class="url-top__link" type="submit">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/></svg>
+        {{ t("Αποσύνδεση") }}
+      </button>
+    </form>
+  </header>
+
+  <main class="url-main">
+    {# the logo-look artwork; Vice City gets a neon wordmark instead, so the page stays one theme #}
+    {% if vice %}
+    <a class="url-wordmark" href="{{ url_for('url_shortener') }}">Shorties<span>URL shortener</span>
+    {% else %}
+    <a class="url-logo" href="{{ url_for('url_shortener') }}">
+      <img src="{{ url_for('static', filename='url_shortener/logo-art.webp') }}" alt="" width="500" height="380">
+      <span class="url-name">Shorties</span><span class="url-note">URL shortener</span>
+    {% endif %}
+    </a>
+
+    {# ---------- the password of the protected link you just made: shown this once ---------- #}
+    {% if new_url_password %}
+    {% set newest = rows[0][2] if rows else "" %}
+    <section class="secret" aria-labelledby="secret-title" data-secret>
+      <div class="secret__head">
+        <span class="secret__icon" aria-hidden="true">{{ ico("lock") }}</span>
+        <div>
+          <h2 class="secret__title" id="secret-title">{{ t("Ο κωδικός του προστατευμένου συνδέσμου") }}</h2>
+          <p class="secret__warn">{{ t("Εμφανίζεται μόνο τώρα. Αν φύγεις από τη σελίδα, δεν θα τον ξαναδείς.") }}</p>
+        </div>
+      </div>
+      <div class="secret__box">
+        <code class="secret__code" data-secret-code tabindex="0">{{ new_url_password }}</code>
+        <button class="btn secret__copy" type="button" data-copy="{{ new_url_password }}" data-copied-msg="{{ t("Ο κωδικός αντιγράφηκε.") }}">
+          {{ ico("copy") }}<span>{{ t("Αντιγραφή") }}</span>
+        </button>
+      </div>
+      {% if newest %}
+      <p class="secret__more">
+        <button class="secret__both" type="button" data-copy="{{ newest }}&#10;{{ t("Κωδικός") }}: {{ new_url_password }}" data-copied-msg="{{ t("Σύνδεσμος και κωδικός αντιγράφηκαν.") }}">
+          {{ ico("copy") }}<span>{{ t("Αντιγραφή συνδέσμου και κωδικού μαζί") }}</span>
+        </button>
+        <span class="secret__link">{{ newest|replace("https://", "")|replace("http://", "") }}</span>
+      </p>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    {# ---------- shorten ---------- #}
+    <section class="url-card glass" aria-labelledby="shorten-title">
+      <h1 class="url-h1" id="shorten-title">{{ t("Κόντυνε έναν σύνδεσμο") }}</h1>
+      <form class="mk" method="post" action="{{ url_for('add_url') }}" data-busy data-make>
+        <div class="mk__row">
+          <label class="mk__field mk__field--url">
+            <span class="sr-only">{{ t("Μακρύς σύνδεσμος") }}</span>
+            {{ ico("link") }}
+            <input class="input" id="input-url" name="input_url" type="text" inputmode="url" required maxlength="2048"
+                   autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+                   placeholder="{{ t("Επικόλλησε έναν μακρύ σύνδεσμο…") }}" autofocus>
+          </label>
+        </div>
+        <div class="mk__row mk__row--two">
+          <label class="mk__field">
+            <span class="sr-only">{{ t("Όνομα συνδέσμου") }}</span>
+            {{ ico("tag") }}
+            <input class="input" id="url-name" name="url_name" type="text" required maxlength="50"
+                   autocomplete="off" placeholder="{{ t("Δώσε του ένα όνομα") }}">
+          </label>
+          <button class="btn mk__go" type="submit">
+            <span>{{ t("Κόντυνέ τον") }}</span>{{ ico("go") }}
+          </button>
+        </div>
+
+        {# protect it: Flask makes a password and shows it once; anyone opening the link must type it #}
+        <div class="guard" data-guard>
+          <label class="guard__switch">
+            <input type="checkbox" name="protected_url" value="1" data-guard-toggle>
+            <span class="switch" aria-hidden="true"><i></i></span>
+            <span class="guard__text">
+              <b>{{ ico("lock") }}{{ t("Προστασία με κωδικό") }}</b>
+              <small>{{ t("Όποιος ανοίγει τον σύνδεσμο θα πρέπει να γράψει κωδικό. Θα τον δεις μία φορά, μόλις φτιαχτεί.") }}</small>
+            </span>
+          </label>
+          <div class="guard__more" data-guard-more>
+            <div class="guard__inner">
+              <div class="tries">
+                <div class="tries__text">
+                  <b id="tries-label">{{ t("Πόσες προσπάθειες") }}</b>
+                  <small>{{ t("Μετά από τόσους λάθος κωδικούς ο σύνδεσμος διαγράφεται.") }}</small>
+                </div>
+                {# empty (or 0) = unlimited: that is what url_access_attempts means to Flask #}
+                <div class="stepper" data-stepper data-unlimited="{{ t("Απεριόριστες") }}">
+                  <button class="stepper__btn" type="button" data-step="-1" aria-label="{{ t("Λιγότερες") }}">−</button>
+                  <input class="stepper__num" name="url_access_attempts" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4"
+                         aria-labelledby="tries-label" placeholder="∞" autocomplete="off" disabled>
+                  <button class="stepper__btn" type="button" data-step="1" aria-label="{{ t("Περισσότερες") }}">+</button>
+                  <span class="stepper__note" data-stepper-note aria-live="polite">{{ t("Απεριόριστες") }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    {# ---------- your links ---------- #}
+    <section class="url-list" aria-labelledby="list-title" data-list
+             data-delete-url="{{ url_for('delete_url') }}" data-msg-fail="{{ t("Η διαγραφή απέτυχε. Δοκίμασε ξανά.") }}">
+      <div class="url-list__head">
+        <h2 class="url-h2" id="list-title">{{ t("Οι σύνδεσμοί σου") }}</h2>
+        <span class="url-count" data-count{% if not rows %} hidden{% endif %}>{{ rows|length }}</span>
+        {% if rows|length > 1 %}
+        <label class="url-search">
+          {{ ico("search") }}
+          <input type="search" placeholder="{{ t("Αναζήτηση") }}" aria-label="{{ t("Αναζήτηση στους συνδέσμους") }}" autocomplete="off" spellcheck="false" data-search>
+        </label>
+        {% endif %}
+      </div>
+
+      {% if rows %}
+      <ul class="url-rows" data-rows>
+        {% for row in rows %}
+        {% set url_id, original, short = row[0], row[1], row[2] %}
+        {# the rest only if display_urls sends it: name, protected (0/1), attempts left (None = unlimited) #}
+        {% set name = row[3] if row|length > 3 else none %}
+        {% set locked = row[4] if row|length > 4 else none %}
+        {% set tries = row[5] if row|length > 5 else none %}
+        <li class="url-row glass{% if new_url_password and loop.first %} is-fresh{% endif %}" style="--d: {{ [loop.index0, 8]|min }}" data-id="{{ url_id }}">
+          <span class="url-row__mark" aria-hidden="true">{{ ico("lock") if locked else ico("link") }}</span>
+          <div class="url-row__text">
+            {% if name %}<p class="url-row__name">{{ name }}{% if locked %}<span class="badge">{{ ico("lock") }}{% if tries is not none %}{{ tries }} {{ t("προσπάθειες") }}{% else %}{{ t("με κωδικό") }}{% endif %}</span>{% endif %}</p>{% endif %}
+            <a class="url-row__short" href="{{ short }}" target="_blank" rel="noopener">{{ short|replace("https://", "")|replace("http://", "") }}</a>
+            <a class="url-row__orig" href="{{ original }}" target="_blank" rel="noopener noreferrer" title="{{ original }}">
+              {{ ico("back") }}
+              <span>{{ original }}</span>
+            </a>
+          </div>
+          <div class="url-row__actions">
+            <button class="icon-btn url-act" type="button" data-copy="{{ short }}" aria-label="{{ t("Αντιγραφή") }}" title="{{ t("Αντιγραφή") }}">{{ ico("copy") }}</button>
+            <a class="icon-btn url-act url-act--open" href="{{ short }}" target="_blank" rel="noopener" aria-label="{{ t("Άνοιγμα") }}" title="{{ t("Άνοιγμα") }}">{{ ico("open") }}</a>
+            <button class="icon-btn url-act url-act--del" type="button" data-delete="{{ url_id }}" aria-label="{{ t("Διαγραφή") }}" title="{{ t("Διαγραφή") }}">
+              {{ ico("trash") }}
+              <span class="url-act__sure">{{ t("Σίγουρα;") }}</span>
+            </button>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      <p class="url-none" data-none hidden>{{ t("Κανένας σύνδεσμος δεν ταιριάζει.") }}</p>
+      {% endif %}
+      <div class="url-empty glass" data-empty{% if rows %} hidden{% endif %}>
+        {{ ico("link") }}
+        <p>{{ t("Δεν έχεις κοντύνει ακόμα κανέναν σύνδεσμο. Ο πρώτος θα εμφανιστεί εδώ.") }}</p>
+      </div>
+    </section>
+  </main>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='url_shortener/url_shortener.js') }}"></script>
+{% endblock %}
